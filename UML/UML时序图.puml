@@ -1,0 +1,61 @@
+@startuml UML时序图
+' 活动票务与报名系统 —— 并发抢票时序图（交互性图）
+skinparam charset UTF-8
+skinparam defaultFontName "Microsoft YaHei"
+skinparam sequenceArrowFontName "Microsoft YaHei"
+
+title 多人并发为同一身份证抢票的时序图（REQ-007）
+
+actor "用户A" as UA
+actor "用户B" as UB
+participant "网关/限流" as GW
+participant "订单服务" as OS
+participant "风控服务" as RC
+participant "票务服务" as TS
+database "数据库\n(唯一索引)" as DB
+participant "支付服务" as PS
+
+== 开票时刻，两个账号同时提交 ==
+
+UA -> GW : 提交购票请求\n(身份证: 1101xx)
+UB -> GW : 提交购票请求\n(同一身份证: 1101xx)
+GW -> GW : 限流/排队削峰\n(支撑1000并发 REQ-014)
+
+par 并发处理
+  GW -> OS : 转发请求A
+  OS -> RC : 事前风控校验
+  RC --> OS : 通过
+  OS -> TS : 预占库存
+  TS -> DB : 扣减库存(乐观锁)
+  DB --> TS : 成功
+  OS -> DB : 插入有效票记录\n(活动ID+身份证 唯一索引)
+  DB --> OS : 插入成功（首个请求获胜）
+  OS --> UA : 生成待支付订单A
+else
+  GW -> OS : 转发请求B
+  OS -> RC : 事前风控校验
+  RC --> OS : 通过
+  OS -> TS : 预占库存
+  TS -> DB : 扣减库存(乐观锁)
+  DB --> TS : 成功
+  OS -> DB : 插入有效票记录\n(活动ID+身份证 唯一索引)
+  DB --> OS : 违反唯一约束，插入失败
+  OS -> TS : 回滚预占库存
+  OS --> UB : 提示“该身份证已有有效票”
+end
+
+== 支付与出票 ==
+UA -> OS : 支付订单A
+OS -> PS : 发起支付
+PS --> OS : 支付成功回调(幂等)
+OS -> DB : 更新订单状态=已支付
+OS -> TS : 出票
+TS --> UA : 出票成功通知
+
+note over DB
+  并发胜负按请求到达顺序（先到先得，INT-02-L008）：
+  以唯一索引插入成功者为有效票，后者回滚库存；
+  "到达顺序"的判定精度（毫秒时间戳/入库顺序）待甲方确认
+end note
+
+@enduml

@@ -1,0 +1,115 @@
+@startuml UML用例图
+' ============================================================
+' 活动票务与报名系统 —— 用例图（行为性图）
+' 参与者：普通用户 / 组织者 / 平台管理员 / 核销人员 / 客服
+' 外部系统：支付渠道、通知渠道
+' ============================================================
+skinparam charset UTF-8
+skinparam defaultFontName "Microsoft YaHei"
+skinparam packageStyle rectangle
+skinparam usecaseFontSize 12
+skinparam actorFontSize 13
+skinparam nodesep 10
+skinparam ranksep 26
+left to right direction
+
+actor "普通用户" as User
+actor "组织者" as Organizer
+actor "平台管理员" as Admin
+actor "核销人员" as Checker
+actor "客服" as CS
+
+rectangle "活动票务与报名系统" {
+
+  package "账户模块" {
+    usecase "注册与实名认证" as UC_Reg
+    usecase "登录" as UC_Login
+  }
+
+  package "活动模块" {
+    usecase "浏览活动信息\n（无需登录）" as UC_Browse
+    usecase "发布活动" as UC_Publish
+    usecase "审核活动" as UC_Review
+    usecase "取消活动" as UC_CancelAct
+  }
+
+  package "购票模块" {
+    usecase "定时开票购票" as UC_Buy
+    usecase "填写观演人\n（最多3个身份证）" as UC_Attendee
+    usecase "在线支付" as UC_Pay
+    usecase "发起者自购拦截" as UC_SelfBlock
+    usecase "黄牛行为事前拦截" as UC_Risk
+  }
+
+  package "候补模块" {
+    usecase "加入候补并预付全额" as UC_Wait
+    usecase "随机抽签" as UC_Draw
+    usecase "未中签退款通知" as UC_WaitRefund
+  }
+
+  package "退票模块" {
+    usecase "申请退票" as UC_Refund
+    usecase "梯次扣费计算" as UC_Fee
+  }
+
+  package "核销模块" {
+    usecase "实名验票核销" as UC_Verify
+  }
+
+  package "申诉" {
+    usecase "提交申诉" as UC_Appeal
+    usecase "恢复购票资格" as UC_Restore
+  }
+}
+
+actor "支付渠道" as PayGateway <<外部系统>>
+actor "通知渠道" as MsgGateway <<外部系统>>
+
+' ---------------- 参与者与主要用例 ----------------
+User --> UC_Browse
+User --> UC_Reg
+User --> UC_Buy
+User --> UC_Wait
+User --> UC_Refund
+User --> UC_Appeal
+
+Organizer --> UC_Publish
+Organizer --> UC_CancelAct
+Admin --> UC_Review
+Checker --> UC_Verify
+CS --> UC_Restore : 处理申诉
+CS --> UC_Risk : 维护规则
+
+' ---------------- 用例之间的包含/扩展 ----------------
+UC_Buy ..> UC_Login : <<include>>
+UC_Buy ..> UC_Attendee : <<include>>
+UC_Buy ..> UC_SelfBlock : <<include>>
+UC_Buy ..> UC_Risk : <<include>>
+UC_Buy ..> UC_Pay : <<include>>
+UC_Wait ..> UC_Pay : <<include>>
+UC_Draw ..> UC_WaitRefund : <<extend>>
+UC_Refund ..> UC_Fee : <<include>>
+UC_Appeal ..> UC_Restore : <<include>>
+
+UC_Pay --> PayGateway
+UC_Refund --> PayGateway : 原路退款
+UC_CancelAct --> PayGateway : 批量退款
+UC_WaitRefund --> MsgGateway : 通知
+
+note bottom of UC_Buy
+  同一身份证同一活动仅一张有效票（REQ-007）；
+  命中风控规则则拒绝下单并告知用户（REQ-008）
+end note
+
+note top of UC_Wait
+  候补截止 = 活动开始前 2 小时；
+  退票库存只进候补池，不再公开售卖
+  （REQ-009、REQ-010）
+end note
+
+note bottom of UC_CancelAct
+  发布/取消/退票等关键操作
+  一律写入审计日志（REQ-016）
+end note
+
+@enduml

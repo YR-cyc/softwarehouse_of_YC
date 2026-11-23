@@ -1,0 +1,86 @@
+@startuml UML组件图
+' ============================================================
+' 活动票务与报名系统 —— 组件图（结构性图 / 架构视图）
+' 分层：接入层 → 网关 → 应用服务层 → 领域组件 → 基础设施
+' ============================================================
+skinparam charset UTF-8
+skinparam defaultFontName "Microsoft YaHei"
+skinparam componentStyle rectangle
+skinparam nodesep 24
+skinparam ranksep 42
+
+package "接入层" {
+  [用户端 H5/小程序] as WebApp
+  [组织者与运营后台] as AdminApp
+  [核销端 App] as CheckApp
+}
+
+package "网关层" {
+  [API 网关\n限流 / 排队削峰] as Gateway
+  [鉴权与实名校验] as Auth
+}
+
+package "应用服务层" {
+  [活动服务] as ActivitySvc
+  [订单服务] as OrderSvc
+  [候补服务] as WaitlistSvc
+  [退票服务] as RefundSvc
+  [核销服务] as VerifySvc
+  [风控服务] as RiskSvc
+  [审计服务] as AuditSvc
+  [通知服务] as NotifySvc
+}
+
+package "领域与数据层" {
+  database "业务库\n(MySQL)" as DB
+  database "库存缓存\n(Redis)" as Cache
+  queue "消息队列" as MQ
+}
+
+cloud "外部系统" {
+  [支付渠道] as Pay
+  [短信/站内信] as Msg
+}
+
+' ---------------- 接入与网关 ----------------
+WebApp --> Gateway
+AdminApp --> Gateway
+CheckApp --> Gateway
+Gateway --> Auth
+Auth --> ActivitySvc
+Auth --> OrderSvc
+Auth --> WaitlistSvc
+Auth --> RefundSvc
+Auth --> VerifySvc
+
+' ---------------- 服务之间的协作 ----------------
+ActivitySvc --> AuditSvc : 发布/取消留痕
+ActivitySvc --> NotifySvc : 取消通知购票者
+OrderSvc --> RiskSvc : 事前风控校验
+OrderSvc --> Cache : 预占库存
+OrderSvc --> DB : 订单与票
+OrderSvc --> Pay : 发起支付
+OrderSvc --> WaitlistSvc : 售罄转候补
+RefundSvc --> OrderSvc : 校验订单
+RefundSvc --> WaitlistSvc : 库存进候补池
+RefundSvc --> Pay : 原路退款
+RefundSvc --> AuditSvc : 退票留痕
+WaitlistSvc --> Cache : 候补池排队
+WaitlistSvc --> OrderSvc : 中签出票
+VerifySvc --> DB : 核销
+RiskSvc --> DB : 风控名单与申诉
+NotifySvc --> Msg
+OrderSvc --> MQ : 支付回调削峰
+MQ --> OrderSvc
+
+note right of Gateway
+  1000 并发开票时
+  先限流再排队（REQ-014）
+end note
+
+note bottom of VerifySvc
+  以「活动ID + 身份证」唯一索引
+  保证一人一票与核销幂等（REQ-007/012）
+end note
+
+@enduml

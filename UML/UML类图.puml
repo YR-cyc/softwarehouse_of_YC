@@ -1,0 +1,293 @@
+﻿@startuml UML类图
+' ============================================================
+' 活动票务与报名系统 —— 类图（结构性图 / 必画图）
+' 结构：5 个业务包 + 1 个应用服务包，实体负责状态，服务负责流程
+' ============================================================
+skinparam charset UTF-8
+skinparam defaultFontName "Microsoft YaHei"
+skinparam classFontName "Microsoft YaHei"
+skinparam classAttributeIconSize 0
+skinparam nodesep 28
+skinparam ranksep 45
+skinparam packageTitleFontSize 13
+skinparam packageTitleFontStyle bold
+skinparam nodesep 22
+skinparam ranksep 40
+hide empty members
+
+package "用户与权限" {
+  class User {
+    - userId : Long
+    - account : String
+    - realName : String
+    - idCard : String
+    - phone : String
+    - verified : Boolean
+    - refundCount : Integer
+    - riskStatus : RiskStatus
+    + register()
+    + verifyRealName()
+    + login()
+    + isBlocked() : Boolean
+  }
+  class Organizer {
+    - penaltyUntil : Date
+    - quotaLimit : Integer
+    + publishActivity()
+    + cancelActivity(reason)
+  }
+  class Staff {
+    - role : StaffRole
+    + grant()
+  }
+  enum RiskStatus {
+    NORMAL
+    BLOCKED
+  }
+  enum StaffRole {
+    ADMIN
+    CHECKER
+    CUSTOMER_SERVICE
+  }
+}
+
+package "活动" {
+  class Activity {
+    - activityId : Long
+    - title : String
+    - intro : String
+    - startTime : DateTime
+    - saleStartTime : DateTime
+    - location : String
+    - totalQuota : Integer
+    - refundPolicy : String
+    - status : ActivityStatus
+    + submitForReview()
+    + publish()
+    + cancel(reason)
+    + isCancellable() : Boolean
+  }
+  class TicketType {
+    - ticketTypeId : Long
+    - name : String
+    - price : Decimal
+    - quota : Integer
+    - remaining : Integer
+    + deductStock() : Boolean
+    + releaseStock()
+  }
+  class ReviewRecord {
+    - reviewId : Long
+    - result : ReviewResult
+    - comment : String
+    - reviewTime : DateTime
+  }
+  enum ActivityStatus {
+    DRAFT
+    PENDING_REVIEW
+    PUBLISHED
+    ON_SALE
+    CANCELLED
+    FINISHED
+  }
+  enum ReviewResult {
+    APPROVED
+    REJECTED
+  }
+}
+
+package "订单与票务" {
+  class Order {
+    - orderId : Long
+    - status : OrderStatus
+    - totalAmount : Decimal
+    - createTime : DateTime
+    + pay()
+    + cancel()
+    + close()
+  }
+  class Ticket {
+    - ticketId : Long
+    - attendeeName : String
+    - attendeeIdCard : String
+    - status : TicketStatus
+    + verify()
+    + refund()
+  }
+  class RefundRecord {
+    - refundId : Long
+    - applyTime : DateTime
+    - deductRate : Decimal
+    - refundAmount : Decimal
+    - status : RefundStatus
+    + calculateFee() : Decimal
+  }
+  class VerificationRecord {
+    - verifyId : Long
+    - verifyTime : DateTime
+    - verifierId : Long
+  }
+  enum OrderStatus {
+    PENDING_PAYMENT
+    PAID
+    CANCELLED
+    REFUNDED
+  }
+  enum TicketStatus {
+    VALID
+    VERIFIED
+    REFUNDING
+    REFUNDED
+  }
+  enum RefundStatus {
+    PROCESSING
+    DONE
+  }
+}
+
+package "候补" {
+  class WaitlistEntry {
+    - entryId : Long
+    - idCard : String
+    - prepaidAmount : Decimal
+    - status : WaitlistStatus
+    - joinTime : DateTime
+    + draw() : Boolean
+    + refundPrepay()
+  }
+  enum WaitlistStatus {
+    WAITING
+    WIN
+    LOSE
+    REFUNDED
+  }
+}
+
+package "风控与审计" {
+  class RiskAppeal {
+    - appealId : Long
+    - reason : String
+    - status : AppealStatus
+    + approve()
+    + reject()
+  }
+  class PenaltyRecord {
+    - penaltyId : Long
+    - reason : String
+    - startTime : Date
+    - endTime : Date
+  }
+  class AuditLog {
+    - logId : Long
+    - operatorId : Long
+    - operation : String
+    - target : String
+    - result : String
+    - time : DateTime
+  }
+  enum AppealStatus {
+    PENDING
+    APPROVED
+    REJECTED
+  }
+}
+
+package "应用服务" {
+  class ActivityService {
+    + submitActivity()
+    + reviewActivity()
+    + cancelActivity()
+  }
+  class OrderService {
+    + createOrder()
+    + checkOnePersonOneTicket()
+    + payCallback()
+  }
+  class WaitlistService {
+    + joinWaitlist()
+    + drawLottery()
+    + refundLosers()
+  }
+  class RefundService {
+    + applyRefund()
+    + tieredFee() : Decimal
+  }
+  class RiskControlService {
+    + preCheck() : Boolean
+    + block()
+    + restore()
+  }
+  class VerificationService {
+    + verifyTicket()
+  }
+  class NotificationService {
+    + notify()
+  }
+  class AuditService {
+    + record()
+  }
+}
+
+' 支付渠道以接口隔离：具体渠道清单与服务费/分账模式待确认（REQ-013）
+package "支付适配" {
+  interface PaymentGateway {
+    + pay(orderId, amount) : Boolean
+    + refund(orderId, amount) : Boolean
+  }
+  class WechatPayGateway
+  class AlipayGateway
+  WechatPayGateway .up.|> PaymentGateway
+  AlipayGateway .up.|> PaymentGateway
+}
+
+' ---------------- 实体之间的静态关系 ----------------
+Organizer -up-|> User
+Staff -up-|> User
+
+Organizer "1" -- "*" Activity : 发起 >
+Activity "1" *-- "1..*" TicketType
+Activity "1" -- "*" ReviewRecord
+Activity "1" -- "*" WaitlistEntry
+
+User "1" -- "*" Order
+Order "1" *-- "1..3" Ticket : 最多3个身份证 >
+Ticket "*" -- "1" TicketType
+Order "1" -- "*" RefundRecord
+Ticket "1" -- "0..1" VerificationRecord
+
+User "*" -- "*" RiskAppeal
+Organizer "1" -- "*" PenaltyRecord
+User "1" -- "*" AuditLog
+
+' ---------------- 服务对实体的依赖 ----------------
+ActivityService ..> Activity
+ActivityService ..> ReviewRecord
+OrderService ..> Order
+OrderService ..> Ticket
+OrderService ..> RiskControlService
+WaitlistService ..> WaitlistEntry
+OrderService ..> WaitlistService : 售罄转候补
+WaitlistService ..> OrderService : 中签出票
+RefundService ..> RefundRecord
+RefundService ..> Ticket
+RefundService ..> WaitlistService : 库存进候补池
+VerificationService ..> Ticket
+VerificationService ..> VerificationRecord
+RiskControlService ..> User
+RiskControlService ..> RiskAppeal
+AuditService ..> AuditLog
+NotificationService ..> User
+OrderService ..> PaymentGateway : 发起支付
+RefundService ..> PaymentGateway : 原路退款
+
+note right of OrderService
+  checkOnePersonOneTicket()：
+  同一活动同一身份证仅一张有效票（REQ-007）
+end note
+
+note right of RefundService
+  tieredFee()：24h内全额；之后每天扣5%，
+  上限25%；活动开始前2小时起禁退（REQ-017）
+end note
+
+@enduml

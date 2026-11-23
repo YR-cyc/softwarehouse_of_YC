@@ -1,0 +1,90 @@
+@startuml UML活动图
+' ============================================================
+' 活动票务与报名系统 —— 活动图（行为性图，带泳道）
+' 主题：定时开票购票 → 支付出票 → 售罄候补抽签 → 截止退款
+' ============================================================
+skinparam charset UTF-8
+skinparam defaultFontName "Microsoft YaHei"
+skinparam swimlaneTitleFontStyle bold
+
+title 定时开票购票与候补抽签活动图
+
+|#AntiqueWhite|用户|
+start
+:浏览活动信息（无需登录）;
+:登录，完成实名认证;
+if (是否到达开票时间?) then (否)
+  :查看活动详情并等待开票;
+  stop
+else (是)
+endif
+:选择票种，填写观演人\n（最多3个身份证）;
+:提交购票请求;
+
+|#LightBlue|风控模块|
+:事前风控校验;
+if (命中黄牛规则?) then (是)
+  :拒绝本次购票并告知用户;
+  |#AntiqueWhite|用户|
+  :联系客服提交申诉;
+  |#LightBlue|风控模块|
+  if (申诉通过?) then (是)
+    :恢复购票资格;
+    stop
+  else (否)
+    stop
+  endif
+else (否)
+endif
+
+|#LightGreen|票务模块|
+:校验发起者自购限制;
+if (发起者购买自己的活动?) then (是)
+  :拒绝下单并提示;
+  stop
+else (否)
+endif
+:校验身份证在本活动的有效票;
+if (该身份证已有有效票?) then (是)
+  :拒绝重复购票;
+  stop
+else (否)
+endif
+:扣减库存，生成待支付订单;
+
+|#AntiqueWhite|用户|
+:在线支付;
+|#LightGreen|票务模块|
+if (支付成功?) then (否)
+  :释放库存，关闭订单;
+  stop
+else (是)
+  :出票，订单状态=已支付;
+endif
+if (该票种仍有库存?) then (否)
+  :提示售罄，引导进入候补;
+  |#AntiqueWhite|用户|
+  :加入候补并预付全额票款;
+  |#MistyRose|候补模块|
+  :进入候补池;
+  while (有退票释放库存\n且未到候补截止?) is (是)
+    :退票库存进入候补抽签池
+    （截止 = 开始前2小时，随机抽签）;
+    :对候补池随机抽签;
+  endwhile (否)
+  if (是否中签?) then (是)
+    :自动出票并通知用户;
+    |#AntiqueWhite|用户|
+    :收到中签出票通知;
+  else (否)
+    |#MistyRose|候补模块|
+    :原路退回预付款;
+    |#AntiqueWhite|用户|
+    :收到候补失败退款通知;
+  endif
+else (是)
+  :购票流程结束;
+endif
+stop
+
+@enduml
