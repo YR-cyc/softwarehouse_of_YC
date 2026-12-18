@@ -1,0 +1,18 @@
+{
+  "1": {
+    "CWE": "N/A",
+    "name": "reportUnusedParameter",
+    "File": "code/payments.py",
+    "Line": "24",
+    "At": "def charge(self, order_id: int, amount_cents: int) -> str:",
+    "Reason": "MockPaymentGateway 有意忽略金额参数，不执行真实扣款；保留与 PaymentGateway 相同的接口签名是模拟器契约的一部分。"
+  },
+  "2": {
+    "CWE": "N/A",
+    "name": "reportUnusedParameter",
+    "File": "code/payments.py",
+    "Line": "30",
+    "At": "def refund(self, order_id: int, amount_cents: int) -> str:",
+    "Reason": "MockPaymentGateway 有意忽略金额参数，不执行真实退款；这是教学模拟实现，不影响调用方传参或实际业务状态。"
+  }
+}

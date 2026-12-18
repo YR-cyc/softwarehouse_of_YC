@@ -1,0 +1,182 @@
+{
+  "1": {
+    "CWE": "CWE-841",
+    "name": "PaymentReferenceReuseAcrossOrders",
+    "File": "code/services/orders.py",
+    "Line": "211",
+    "At": "SELECT order_id, kind FROM payment_transactions WHERE reference = ?",
+    "Reason": "修复前回调只检查目标订单状态，两个待支付订单可使用相同交易号分别变为 PAID，但唯一交易记录只关联第一单。现在回调先检查交易号绑定关系，并有跨订单回归测试。",
+    "Status": "已修复"
+  },
+  "2": {
+    "CWE": "CWE-682",
+    "name": "CancellationRefundAmountPerTicket",
+    "File": "code/services/activities.py",
+    "Line": "357",
+    "At": "ticket['price_cents']",
+    "Reason": "修复前多票订单的每条退款明细都记录整单 total_cents，导致退款明细金额重复累计。现在每张票记录其票价，并以双票订单验证合计。",
+    "Status": "已修复"
+  },
+  "3": {
+    "CWE": "N/A",
+    "name": "PenaltyCheckIgnoredInjectedClock",
+    "File": "code/services/activities.py",
+    "Line": "467",
+    "At": "if penalty_until and self.clock.now() < parse_datetime(penalty_until, '惩罚截止时间'):",
+    "Reason": "修复前封禁校验使用系统实时时钟，忽略 Clock 注入值，导致固定时间下的行为不确定且规则测试无法可靠复现。现在统一使用服务时钟，新增固定时钟回归测试。",
+    "Status": "已修复"
+  },
+  "4": {
+    "CWE": "CWE-755",
+    "name": "InvalidUtf8RequestBodyUnhandled",
+    "File": "server.py",
+    "Line": "38",
+    "At": "except (UnicodeDecodeError, json.JSONDecodeError):",
+    "Reason": "修复前非 UTF-8 请求体会抛出未处理的 UnicodeDecodeError，而不是 API 的 400 校验错误。现在转换为 ValidationError，并通过隔离子进程测试。",
+    "Status": "已修复"
+  },
+  "5": {
+    "CWE": "N/A",
+    "name": "StalePackageImports",
+    "File": "tests/test_ticketing.py",
+    "Line": "7",
+    "At": "from event_ticketing.application import Application",
+    "Reason": "测试、服务和演示脚本仍导入已删除的 event_ticketing 包，导致测试收集和服务启动失败。现统一引用实际存在的 code 包。",
+    "Status": "已修复"
+  },
+  "6": {
+    "CWE": "CWE-840",
+    "name": "ActivityCancellationRefundNotSentToGateway",
+    "File": "code/services/activities.py",
+    "Line": "339-386",
+    "At": "INSERT OR IGNORE INTO payment_transactions ... kind='REFUND' ... 'SUCCEEDED'",
+    "Reason": "修复后 ActivityService 注入 PaymentGateway，取消活动会先调用渠道退款，再写入 SUCCEEDED 流水；候补取消也调用渠道退款并更新 WAITLIST_REFUND。回归测试 test_cancellation_records_refund_amount_per_ticket 和 test_cancel_activity_refunds_waitlist_and_blocks_draw 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "H-1"
+  },
+  "7": {
+    "CWE": "CWE-20",
+    "name": "RefundReasonUnvalidatedBeforeGatewayCall",
+    "File": "code/services/refunds.py",
+    "Line": "49-50,99",
+    "At": "self.payments.refund(...) -> reason.strip()",
+    "Reason": "修复后 apply() 在进入数据库事务和调用支付渠道前使用 optional_text() 校验 reason；非法类型或超长文本直接返回 ValidationError，网关不会被调用。回归测试 test_refund_rejects_invalid_reason_without_gateway_call 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "H-2"
+  },
+  "8": {
+    "CWE": "CWE-306",
+    "name": "PaymentCallbackMissingCallerAuthentication",
+    "File": "code/services/orders.py",
+    "Line": "222-320",
+    "At": "payment_callback(order_id, payment_reference, succeeded)",
+    "Reason": "修复后 payment_callback() 要求回调签名与时间戳，并通过 PaymentGateway.verify_callback() 核对交易号、金额、成功状态和签名；时间戳超过 5 分钟则拒绝。回归测试 test_payment_callback_rejects_invalid_signature 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "H-3"
+  },
+  "9": {
+    "CWE": "CWE-862",
+    "name": "AnyAuthenticatedUserCanReadAuditLogs",
+    "File": "server.py",
+    "Line": "222-229",
+    "At": "app.audit.list_logs(...)",
+    "Reason": "修复后 AuditService.list_logs() 要求 requester_id，并在数据库中检查 ADMIN 角色；HTTP 服务传入当前登录用户 ID。普通用户得到 AuthorizationError，管理员可查询。回归测试 test_audit_log_requires_admin 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "H-4"
+  },
+  "10": {
+    "CWE": "CWE-840",
+    "name": "CancelledActivityDoesNotRefundOrCloseWaitlist",
+    "File": "code/services/activities.py",
+    "Line": "244-321",
+    "At": "cancel(...)",
+    "Reason": "修复后取消活动会退款并关闭所有 WAITING 候补；draw() 同时校验活动状态为 PUBLISHED/ON_SALE。回归测试 test_cancel_activity_refunds_waitlist_and_blocks_draw 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "M-1",
+    "RelatedFiles": ["code/services/waitlist.py"]
+  },
+  "11": {
+    "CWE": "CWE-840",
+    "name": "WaitlistLoserRefundNotCalledByMaintenance",
+    "File": "code/application.py",
+    "Line": "80-87",
+    "At": "maintenance()",
+    "Reason": "修复后 Application.maintenance() 调用 WaitlistService.close_due_losers()，按活动开始前两小时截止点自动关闭未中签候补并退款。回归测试 test_maintenance_closes_due_waitlist 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "M-2",
+    "RelatedFiles": ["code/services/waitlist.py"]
+  },
+  "12": {
+    "CWE": "CWE-863",
+    "name": "PenaltyCanBeBypassedWithPrecreatedDraft",
+    "File": "code/services/activities.py",
+    "Line": "61-110,112-134",
+    "At": "submit_for_review(...) / _validate_activity(...)",
+    "Reason": "修复后 create_draft() 与 submit_for_review() 都检查组织者惩罚，并将 total_quota 与 quota_limit 比较；预建草稿不能在惩罚期提交，超限活动不能创建。回归测试 test_penalty_blocks_precreated_draft_and_quota_limit 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "M-3"
+  },
+  "13": {
+    "CWE": "CWE-840",
+    "name": "RefundCountRiskAppealRecoveryBroken",
+    "File": "code/services/risk.py",
+    "Line": "47-75,79-109",
+    "At": "precheck(...) / submit_appeal(...) / resolve_appeal(...)",
+    "Reason": "修复后 submit_appeal() 将 refund_count >= 20 视为可申诉条件；approve 后 resolve_appeal() 同时恢复 risk_status 并清零 refund_count。回归测试 test_refund_count_appeal_restores_purchase_eligibility 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "M-4",
+    "RelatedFiles": ["code/services/refunds.py"]
+  },
+  "14": {
+    "CWE": "CWE-840",
+    "name": "AccountAttendeeLimitOnlyEnforcedPerOrder",
+    "File": "code/services/orders.py",
+    "Line": "74-96",
+    "At": "_validate_attendees(...)",
+    "Reason": "修复后 create_order() 在同一写事务中按 user_id、activity_id 统计现有有效/待支付票的不同身份证，并与本次 attendees 合计检查三人上限。回归测试 test_account_attendee_limit_across_orders 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "M-5"
+  },
+  "15": {
+    "CWE": "CWE-840",
+    "name": "PaymentCallbackAndSalesUseInconsistentTimeBoundaries",
+    "File": "code/services/orders.py",
+    "Line": "222-320,346-369",
+    "At": "pay(...) / payment_callback(...) / _ensure_on_sale(...)",
+    "Reason": "修复后 pay() 与 payment_callback() 共用 _payment_expired()；_ensure_on_sale() 直接检查活动结束时间；超时或已取消订单的迟到成功回调会记录 CHARGE 并调用渠道退款。回归测试 test_callback_timeout_late_success_is_refunded、test_late_success_after_cancel_is_refunded、test_cannot_create_order_after_activity_end 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "M-6"
+  },
+  "16": {
+    "CWE": "CWE-862",
+    "name": "AnyAuthenticatedUserCanTriggerWaitlistDraw",
+    "File": "server.py",
+    "Line": "152-212",
+    "At": "app.waitlist.draw(activity_id, ticket_type_id)",
+    "Reason": "修复后 draw() 接收 operator_id，并校验活动组织者或 ADMIN；审计记录操作人，普通登录用户得到 AuthorizationError。回归测试 test_waitlist_draw_requires_organizer_or_admin 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "M-7",
+    "RelatedFiles": ["code/services/waitlist.py"]
+  },
+  "17": {
+    "CWE": "CWE-400",
+    "name": "UnboundedBodyReadBeforeAuthentication",
+    "File": "server.py",
+    "Line": "39-68,78-119",
+    "At": "_body() / do_POST()",
+    "Reason": "修复后 _body()拒绝负数和超过 64 KiB 的 Content-Length，并设置读取超时；do_POST() 对受保护路由先认证再读取 body。回归测试 test_body_rejects_negative_and_oversized_content_length 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "L-1"
+  },
+  "18": {
+    "CWE": "CWE-306",
+    "name": "UnauthenticatedMaintenanceGET",
+    "File": "server.py",
+    "Line": "73-76,78-119",
+    "At": "GET /api/maintenance",
+    "Reason": "修复后 maintenance 改为受保护的 POST 路由，先认证并检查 ADMIN，匿名或普通用户不能触发维护。回归测试 test_maintenance_admin_check 已验证。",
+    "Status": "已修复",
+    "ReportEntry": "L-2",
+    "RelatedFiles": ["code/application.py"]
+  }
+}

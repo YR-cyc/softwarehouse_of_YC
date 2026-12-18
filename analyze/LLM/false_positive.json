@@ -1,0 +1,47 @@
+{
+  "1": {
+    "CWE": "N/A",
+    "name": "MockGatewayIgnoredAmount",
+    "File": "code/payments.py",
+    "Line": "20-35",
+    "At": "MockPaymentGateway.charge/refund",
+    "Reason": "analysis_report.md 第 5 节：模拟支付网关忽略金额参数是其本地教学契约，不是业务缺陷；真实网关接入时必须实现金额核对和渠道退款边界。",
+    "Status": "非缺陷（模拟器契约）"
+  },
+  "2": {
+    "CWE": "CWE-613",
+    "name": "TokenStoreNoExpiryKnownDemoLimit",
+    "File": "code/security.py",
+    "Line": "38-58",
+    "At": "TokenStore",
+    "Reason": "analysis_report.md 第 3 节第 2 项存在部分误报：当前 TokenStore 确实没有 TTL/过期时间，但已提供 revoke() 和 clear() 注销接口；因此不能把“无注销接口”作为缺陷。仅无过期时间属于已声明的教学演示限制。",
+    "Status": "部分误报（仅无TTL属于演示限制）"
+  },
+  "3": {
+    "CWE": "N/A",
+    "name": "IDCardChecksumKnownDemoLimit",
+    "File": "code/validation.py",
+    "Line": "78-82",
+    "At": "validate_id_card(...)",
+    "Reason": "analysis_report.md 第 3 节第 3 项：当前实现明确只支持 18 位格式，不校验校验位；这是已声明的演示限制，不作为当前项目已确认缺陷。",
+    "Status": "非缺陷（已知演示限制）"
+  },
+  "4": {
+    "CWE": "N/A",
+    "name": "SensitiveDataRetentionPolicyUnspecified",
+    "File": "code/database.py",
+    "Line": "10-23,75-84",
+    "At": "users / application.maintenance()",
+    "Reason": "analysis_report.md 第 3 节第 1 项：报告指出敏感数据保留策略未实现，但需求未明确字段清单、保留期限和清理方式；当前不能作为已确认缺陷。",
+    "Status": "未确认（需求待明确）"
+  },
+  "5": {
+    "CWE": "N/A",
+    "name": "AdminSelfReviewUnconfirmedRequirement",
+    "File": "code/services/activities.py",
+    "Line": "133-135",
+    "At": "review(...)",
+    "Reason": "analysis_report.md 第 3 节第 4 项：当前代码允许组织者兼管理员自审，但需求未明确禁止职责分离；报告仅列为低风险加固项，未计为已确认缺陷。",
+    "Status": "未确认（加固项）"
+  }
+}

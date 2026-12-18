@@ -1,0 +1,26 @@
+{
+  "1": {
+    "CWE": "CWE-89",
+    "name": "B608-hardcoded_sql_expressions",
+    "File": "code/audit.py",
+    "Line": "51",
+    "At": "FROM audit_logs {where}",
+    "Reason": "where 仅由固定字段名和 ? 占位符组成，operator_id、operation、limit 均通过 parameters 绑定；未发现注入路径。"
+  },
+  "2": {
+    "CWE": "CWE-89",
+    "name": "B608-hardcoded_sql_expressions",
+    "File": "code/services/activities.py",
+    "Line": "188",
+    "At": "SELECT id FROM activities WHERE {' AND '.join(clauses)}",
+    "Reason": "clauses 中的 SQL 片段为程序内固定条件，keyword、status 和 limit 均作为 args 参数绑定。"
+  },
+  "3": {
+    "CWE": "CWE-89",
+    "name": "B608-hardcoded_sql_expressions",
+    "File": "code/services/orders.py",
+    "Line": "76",
+    "At": "AND attendee_id_card IN ({placeholders}) LIMIT 1",
+    "Reason": "动态部分只生成受每单最多三张票限制的问号占位符；身份证号本身全部通过参数绑定。"
+  }
+}

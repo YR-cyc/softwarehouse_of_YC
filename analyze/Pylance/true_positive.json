@@ -1,0 +1,26 @@
+{
+  "1": {
+    "CWE": "N/A",
+    "name": "reportMissingImports",
+    "File": "demo.py",
+    "Line": "5",
+    "At": "from event_ticketing.application import Application",
+    "Reason": "event_ticketing 包已不在工作区，实际包目录为 code/；演示脚本启动失败。已改为导入 code.application。"
+  },
+  "2": {
+    "CWE": "N/A",
+    "name": "reportMissingImports",
+    "File": "server.py",
+    "Line": "10",
+    "At": "from event_ticketing.application import Application",
+    "Reason": "HTTP 服务引用不存在的包，服务无法导入。已统一改为 code 包。"
+  },
+  "3": {
+    "CWE": "N/A",
+    "name": "reportMissingImports",
+    "File": "tests/test_ticketing.py",
+    "Line": "7",
+    "At": "from event_ticketing.application import Application",
+    "Reason": "测试导入不存在的包，导致 unittest 收集阶段失败。已统一改为 code 包。"
+  }
+}

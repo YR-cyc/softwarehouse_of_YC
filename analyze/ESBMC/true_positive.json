@@ -1,0 +1,16 @@
+{
+  "1": {
+    "CWE": "N/A",
+    "name": "ESBMCProjectSourceAnalysisBlocked",
+    "File": "code/validation.py",
+    "Line": "54",
+    "At": "amount = Decimal(str(value)).quantize(...)",
+    "Reason": "ESBMC 8.9.0 对项目全部 code/**/*.py 执行项目级验证时，在 validation.py 的 Decimal(str(value)) 处退出码 4，错误为 Decimal() with non-constant arguments is not supported。ESBMC 在源码属性检查前停止，未生成 SARIF，也未得到源码级真阳性结论；该记录表示前端能力限制，不是源码缺陷。",
+    "Status": "ANALYSIS_BLOCKED",
+    "Tool": "ESBMC 8.9.0",
+    "Scope": "code/",
+    "Command": "$files = (Get-ChildItem -LiteralPath 'code' -Recurse -Filter '*.py').FullName; & esbmc @files --timeout 60 --sarif-output 'analyze\\ESBMC\\project.sarif'",
+    "ExitCode": 4,
+    "SARIFGenerated": false
+  }
+}
